@@ -1,0 +1,14 @@
+# Gradle (project-local GRADLE_USER_HOME lives in .gradle/)
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+captures/
+*.apk
+*.aab
+*.keystore
+*.jks
+.idea/
+*.iml
+.DS_Store
