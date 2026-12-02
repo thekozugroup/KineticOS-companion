@@ -10,12 +10,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kineticos.companion.ble.rpc.RemoteFile
 import com.kineticos.companion.ui.components.EmptyMessage
+import com.kineticos.companion.ui.components.GlassCircleButton
 import com.kineticos.companion.ui.components.Group
+import com.kineticos.companion.ui.components.KozuDialog
+import com.kineticos.companion.ui.components.KozuProgressLine
 import com.kineticos.companion.ui.components.PrimaryButton
 import com.kineticos.companion.ui.components.ScreenScaffold
 import com.kineticos.companion.ui.components.SectionLabel
@@ -46,7 +48,10 @@ import com.kineticos.companion.ui.model.FolderSummary
 import com.kineticos.companion.ui.model.LinkState
 import com.kineticos.companion.ui.model.Transfer
 import com.kineticos.companion.ui.model.formatBytes
-import com.kineticos.companion.ui.theme.StatusColors
+import com.kineticos.companion.ui.theme.Kozu
+import com.kineticos.companion.ui.theme.Telemetry
+import com.kineticos.companion.ui.theme.tabular
+import kotlin.math.roundToInt
 
 @Composable
 fun FilesScreen(state: CompanionState, actions: CompanionActions, modifier: Modifier = Modifier) {
@@ -59,19 +64,20 @@ fun FilesScreen(state: CompanionState, actions: CompanionActions, modifier: Modi
     ScreenScaffold(
         title = folder?.name ?: "Files",
         modifier = modifier,
-        leading = folder?.let {
-            {
-                IconButton(onClick = actions::closeFolder) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to folders")
-                }
-            }
-        },
+        leading = folder?.let { { BackButton("Back to folders", actions::closeFolder) } },
         status = {
             val device = state.device
             when {
                 !connected -> LinkChip(state.link)
-                folder != null -> StatusChip("${files.entries.size} files", Tone.Idle)
-                device != null -> StatusChip("${formatBytes(device.storageFreeBytes)} free", Tone.Idle)
+                folder != null -> BarChip("${files.entries.size} files", Tone.Idle)
+                device != null -> BarChip("${formatBytes(device.storageFreeBytes)} free", Tone.Idle)
+            }
+        },
+        actions = {
+            when {
+                !connected -> ConnectionButton(state.link, actions)
+                folder != null -> GlassCircleButton(Icons.Filled.Refresh, "Reload ${folder.name}", { actions.openFolder(folder) })
+                else -> {}
             }
         },
         bottom = if (!connected) {
@@ -102,37 +108,35 @@ fun FilesScreen(state: CompanionState, actions: CompanionActions, modifier: Modi
         if (files.transfers.isNotEmpty()) {
             Column {
                 SectionLabel("Transfers")
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    files.transfers.forEach { TransferChip(it) }
-                }
+                Group(rows = files.transfers.map { t -> { TransferChip(t) } })
             }
         }
     }
 
     renaming?.let { file ->
         var name by remember(file) { mutableStateOf(file.name) }
-        AlertDialog(
+        KozuDialog(
+            title = "Rename",
             onDismissRequest = { renaming = null },
-            title = { Text("Rename") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
-            confirmButton = {
+            confirm = {
                 TextButton(enabled = name.isNotBlank() && name != file.name, onClick = {
                     actions.rename(file, name.trim()); renaming = null
                 }) { Text("Rename") }
             },
-            dismissButton = { TextButton({ renaming = null }) { Text("Cancel") } },
-        )
+            dismiss = { TextButton({ renaming = null }) { Text("Cancel") } },
+        ) {
+            OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") })
+        }
     }
     deleting?.let { file ->
-        AlertDialog(
+        KozuDialog(
+            title = "Delete ${file.name}?",
             onDismissRequest = { deleting = null },
-            title = { Text("Delete ${file.name}?") },
-            text = { Text("It is removed from the device's microSD. This cannot be undone.") },
-            confirmButton = {
-                TextButton({ actions.delete(file); deleting = null }) { Text("Delete", color = StatusColors.Bad) }
-            },
-            dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } },
-        )
+            confirm = { TextButton({ actions.delete(file); deleting = null }) { Text("Delete", color = Kozu.Notice) } },
+            dismiss = { TextButton({ deleting = null }) { Text("Cancel") } },
+        ) {
+            Text("It is removed from the device's microSD. This cannot be undone.", style = MaterialTheme.typography.bodyLarge)
+        }
     }
 }
 
@@ -143,17 +147,17 @@ private fun FolderRow(folder: FolderSummary, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 16.dp, end = 8.dp),
+            .padding(start = 16.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(folder.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(folder.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = Kozu.Ink)
         folder.count?.let {
-            Text("$it", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("$it", style = MaterialTheme.typography.bodyLarge.tabular(), color = Kozu.Secondary)
         }
         Icon(
             Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = Kozu.Secondary,
             modifier = Modifier.padding(start = 4.dp),
         )
     }
@@ -166,37 +170,50 @@ private fun FileRow(file: RemoteFile, onRename: () -> Unit, onShare: () -> Unit,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(file.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                "${formatBytes(file.sizeBytes)} · md5 ${file.md5.take(8)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Text(file.name, style = MaterialTheme.typography.bodyLarge, color = Kozu.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row {
+                Text(formatBytes(file.sizeBytes), style = MaterialTheme.typography.bodySmall.tabular(), color = Kozu.Secondary)
+                Text(
+                    " · md5 ${file.md5.take(8)}",
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = Telemetry),
+                    color = Kozu.Secondary,
+                    maxLines = 1,
+                )
+            }
         }
-        val tint = MaterialTheme.colorScheme.onSurfaceVariant
+        val tint = Kozu.Secondary
         IconButton(onRename) { Icon(Icons.Filled.Edit, "Rename ${file.name}", tint = tint) }
         IconButton(onShare) { Icon(Icons.Filled.Share, "Share ${file.name}", tint = tint) }
         IconButton(onDelete) { Icon(Icons.Filled.Delete, "Delete ${file.name}", tint = tint) }
     }
 }
 
-/** Square chip naming the file and where its transfer stands; finishes on the md5 result. */
+/** Transfer row: file name and where it stands, with a dot-matrix progress line while sending. */
 @Composable
 fun TransferChip(transfer: Transfer, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            transfer.fileName,
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.width(12.dp))
-        when (transfer.status) {
-            Transfer.Status.InProgress -> StatusChip("${(transfer.progress * 100).toInt()}%", Tone.Busy)
-            Transfer.Status.Verifying -> StatusChip("Checking md5", Tone.Busy)
-            Transfer.Status.Verified -> StatusChip("md5 verified", Tone.Good)
-            Transfer.Status.Mismatch -> StatusChip("md5 mismatch", Tone.Bad)
+    Column(
+        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                transfer.fileName,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Kozu.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.width(12.dp))
+            when (transfer.status) {
+                Transfer.Status.InProgress -> StatusChip("Sending", Tone.Busy)
+                Transfer.Status.Verifying -> StatusChip("Checking md5", Tone.Busy)
+                Transfer.Status.Verified -> StatusChip("md5 verified", Tone.Good)
+                Transfer.Status.Mismatch -> StatusChip("md5 mismatch", Tone.Bad)
+            }
+        }
+        if (transfer.status == Transfer.Status.InProgress) {
+            KozuProgressLine("${transfer.fileName} transfer", (transfer.progress * 100).roundToInt(), Kozu.Info)
         }
     }
 }

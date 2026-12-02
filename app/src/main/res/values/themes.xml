@@ -1,5 +1,5 @@
 <resources>
     <style name="Theme.KineticCompanion" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">#FF141A23</item>
     </style>
 </resources>

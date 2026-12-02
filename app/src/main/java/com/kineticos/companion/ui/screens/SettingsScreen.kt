@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,12 +22,18 @@ import com.kineticos.companion.ui.components.SectionLabel
 import com.kineticos.companion.ui.model.CompanionActions
 import com.kineticos.companion.ui.model.CompanionState
 import com.kineticos.companion.ui.model.LinkState
+import com.kineticos.companion.ui.theme.Kozu
 
 @Composable
 fun SettingsScreen(state: CompanionState, actions: CompanionActions, modifier: Modifier = Modifier) {
     val s = state.settings
     val connected = state.link == LinkState.Connected
-    ScreenScaffold(title = "Settings", modifier = modifier) {
+    ScreenScaffold(
+        title = "Settings",
+        modifier = modifier,
+        status = { LinkChip(state.link) },
+        actions = { ConnectionButton(state.link, actions) },
+    ) {
         Column {
             SectionLabel("Connection")
             Group(
@@ -42,10 +49,10 @@ fun SettingsScreen(state: CompanionState, actions: CompanionActions, modifier: M
             val device = state.device
             Group(
                 rows = listOf(
-                    { InfoRow("App version", state.appVersion) },
+                    { InfoRow("App version", state.appVersion, telemetry = true) },
                     { InfoRow("Device", device?.name ?: "None", muted = !connected) },
-                    { InfoRow("Firmware", device?.firmwareVersion ?: "Not connected", muted = !connected) },
-                    { InfoRow("Protocol", device?.protocolVersion ?: "Not connected", muted = !connected) },
+                    { InfoRow("Firmware", device?.firmwareVersion ?: "Not connected", muted = !connected, telemetry = device != null) },
+                    { InfoRow("Protocol", device?.protocolVersion ?: "Not connected", muted = !connected, telemetry = device != null) },
                     { InfoRow("Transport", "In-memory fake", muted = true) },
                 ),
             )
@@ -64,10 +71,20 @@ private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChang
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = Kozu.Ink)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Kozu.Secondary)
         }
         // The row owns the toggle semantics; the switch is visual only.
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(
+            checked = checked,
+            onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = Kozu.Action,
+                checkedThumbColor = Kozu.OnAction,
+                uncheckedTrackColor = Kozu.FrostTint.copy(alpha = 0.6f),
+                uncheckedBorderColor = Kozu.Graphite500,
+                uncheckedThumbColor = Kozu.Secondary,
+            ),
+        )
     }
 }

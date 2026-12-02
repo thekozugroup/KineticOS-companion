@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.protobuf)
 }
 
 android {
@@ -16,8 +17,22 @@ android {
     }
 }
 
+protobuf {
+    protoc {
+        artifact = libs.protobuf.protoc.get().toString()
+    }
+    generateProtoTasks {
+        all().forEach { task ->
+            task.builtins {
+                create("java") { option("lite") }
+            }
+        }
+    }
+}
+
 dependencies {
     api(libs.kotlinx.coroutines.core)
+    api(libs.protobuf.javalite)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 }

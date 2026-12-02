@@ -59,4 +59,6 @@ tasks.register<Copy>("exportScreens") {
     }
     into(rootProject.layout.projectDirectory.dir("docs/screens"))
     rename(".*_ScreenSnapshotTest_(.*)", "$1")
+    // Recording writes the references, so export after it when both run in one invocation.
+    mustRunAfter(tasks.matching { it.name == "testDebugUnitTest" })
 }

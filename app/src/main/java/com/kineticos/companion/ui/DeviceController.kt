@@ -8,6 +8,7 @@ import com.kineticos.companion.ble.rpc.RemoteFile
 import com.kineticos.companion.ble.rpc.RpcClient
 import com.kineticos.companion.ble.rpc.RpcRequest
 import com.kineticos.companion.ble.rpc.RpcResponse
+import com.kineticos.companion.ble.transport.DeviceDescriptor
 import com.kineticos.companion.ble.transport.Transport
 import com.kineticos.companion.ui.model.CompanionActions
 import com.kineticos.companion.ui.model.CompanionState
@@ -30,8 +31,8 @@ import java.time.ZonedDateTime
 /**
  * Owns the device session and turns RPC replies into [CompanionState].
  *
- * Runs against [FakeTransport]/[FakeRpcClient] today. Every place that must change for the
- * real BLE transport and protobuf RPC is listed in docs/TODO-rpc-hooks.md.
+ * Defaults to [FakeTransport]/[FakeRpcClient]. Debug builds can switch to the real BLE transport
+ * and protobuf client (see [RealLink]). Remaining fake-only behaviour is listed in docs/TODO-rpc-hooks.md.
  */
 class DeviceController(
     private val scope: CoroutineScope,
@@ -39,6 +40,8 @@ class DeviceController(
     private val client: RpcClient = FakeRpcClient(transport),
     appVersion: String = "0.1.0",
     private val now: () -> ZonedDateTime = { ZonedDateTime.now() },
+    /** The device to connect to; null aborts the attempt (no permission, chooser cancelled). */
+    private val deviceProvider: suspend () -> DeviceDescriptor? = { FakeTransport.previewDevice },
 ) : CompanionActions {
     private val _state = MutableStateFlow(CompanionState(appVersion = appVersion))
     val state: StateFlow<CompanionState> = _state.asStateFlow()
@@ -53,7 +56,8 @@ class DeviceController(
         _state.update { it.copy(link = LinkState.Connecting) }
         scope.launch {
             try {
-                transport.connect(FakeTransport.previewDevice) // TODO(rpc): scanned/bonded device
+                val target = deviceProvider() ?: throw IllegalStateException("No device chosen")
+                transport.connect(target)
                 val hello = client.handshake()
                 val power = client.call(RpcRequest.PowerInfo) as RpcResponse.PowerInfo
                 val firmware = client.call(RpcRequest.FirmwareVersion) as RpcResponse.FirmwareVersion

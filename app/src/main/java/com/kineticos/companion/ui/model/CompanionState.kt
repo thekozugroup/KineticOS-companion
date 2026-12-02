@@ -62,6 +62,17 @@ data class SettingsState(
     val haptics: Boolean = true,
 )
 
+/**
+ * Debug-build-only controls. Null in release builds and in every screenshot state, so the
+ * dashboard renders exactly as designed unless a debuggable build sets it.
+ */
+data class DebugState(
+    /** True: in-memory fake device. False: real BLE transport and protobuf RPC. */
+    val useFakeTransport: Boolean = true,
+    /** Pairing guidance or error from the real transport, for example the "enter the PIN" prompt. */
+    val transportNote: String? = null,
+)
+
 data class CompanionState(
     val link: LinkState = LinkState.NeverPaired,
     val device: DeviceSnapshot? = null,
@@ -75,6 +86,7 @@ data class CompanionState(
     val remote: RemoteState = RemoteState(),
     val settings: SettingsState = SettingsState(),
     val appVersion: String = "0.1.0",
+    val debug: DebugState? = null,
 )
 
 /** Everything a screen can ask for. Defaults are no-ops so previews and tests can pass [None]. */
@@ -92,6 +104,7 @@ interface CompanionActions {
     fun setAutoConnect(on: Boolean) {}
     fun setKeepAwake(on: Boolean) {}
     fun setHaptics(on: Boolean) {}
+    fun setUseFakeTransport(on: Boolean) {}
 
     object None : CompanionActions
 }

@@ -30,11 +30,13 @@ class ScreenSnapshotTest {
         useDeviceResolution = true,
     )
 
-    private fun shot(destination: Destination, state: CompanionState) = paparazzi.snapshot {
-        KineticTheme { CompanionScaffold(destination, {}, state, CompanionActions.None) }
-    }
+    private fun shot(destination: Destination, state: CompanionState, reduceTransparency: Boolean = false) =
+        paparazzi.snapshot {
+            KineticTheme { CompanionScaffold(destination, {}, state, CompanionActions.None, reduceTransparency) }
+        }
 
     @Test fun dashboard_connected() = shot(Destination.Dashboard, SampleStates.connected)
+    @Test fun dashboard_reduce_transparency() = shot(Destination.Dashboard, SampleStates.connected, reduceTransparency = true)
     @Test fun dashboard_disconnected() = shot(Destination.Dashboard, SampleStates.disconnected)
     @Test fun dashboard_empty() = shot(Destination.Dashboard, SampleStates.empty)
 

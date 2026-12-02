@@ -36,8 +36,10 @@ Install on a connected device: `adb install -r app/build/outputs/apk/debug/app-d
 
 Design review happens without a phone or emulator. [Paparazzi](https://github.com/cashapp/paparazzi)
 renders every screen on the JVM through layoutlib at 360x800 dp, xxhdpi (1080x2400 px), inside the real
-bottom-bar shell. `ScreenSnapshotTest` covers 12 states: two or three per screen (connected,
-disconnected, empty or populated). The fixed states are in `ui/preview/SampleStates.kt`.
+Kozu UI shell (blue-to-jade backdrop, frosted surfaces, Liquid Glass top bar and navigation capsule).
+`ScreenSnapshotTest` covers 13 states: two or three per screen (connected, disconnected, empty or
+populated) plus the Reduce Transparency fallback. The fixed states are in `ui/preview/SampleStates.kt`.
+Frost blur is computed in Kotlin (`ui/glass/`), so Paparazzi renders the same glass as a device.
 
 ```sh
 ./gradlew :app:verifyPaparazziDebug   # compare renders with the committed references; fails on any change
