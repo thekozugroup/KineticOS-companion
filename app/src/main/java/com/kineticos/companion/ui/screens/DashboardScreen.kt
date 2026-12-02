@@ -44,7 +44,12 @@ import com.kineticos.companion.ui.theme.tabular
 import kotlin.math.roundToInt
 
 @Composable
-fun DashboardScreen(state: CompanionState, actions: CompanionActions, modifier: Modifier = Modifier) {
+fun DashboardScreen(
+    state: CompanionState,
+    actions: CompanionActions,
+    modifier: Modifier = Modifier,
+    onOpenFinder: (() -> Unit)? = null,
+) {
     val connected = state.link == LinkState.Connected
     ScreenScaffold(
         title = state.device?.name ?: "Dashboard",
@@ -64,7 +69,13 @@ fun DashboardScreen(state: CompanionState, actions: CompanionActions, modifier: 
             // The ring button is the primary action, pinned in the thumb zone.
             LinkState.Connected -> { {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    RingButton(ringing = state.ringing, onClick = actions::ring)
+                    RingButton(
+                        ringing = state.ringing,
+                        onClick = {
+                            actions.ring()
+                            onOpenFinder?.invoke()
+                        },
+                    )
                 }
             } }
             LinkState.Connecting -> { { PrimaryButton("Connecting…", {}, enabled = false) } }

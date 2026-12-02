@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,12 +41,20 @@ import com.kineticos.companion.ui.theme.Kozu
 import com.kineticos.companion.ui.theme.tabular
 
 @Composable
-fun FinderScreen(state: CompanionState, actions: CompanionActions, modifier: Modifier = Modifier) {
+fun FinderScreen(
+    state: CompanionState,
+    actions: CompanionActions,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+) {
     val inRange = state.link == LinkState.Connected
     val signal = signalFor(state.rssiDbm.takeIf { inRange })
     ScreenScaffold(
         title = "Find",
         modifier = modifier,
+        leading = onBack?.let { back ->
+            { GlassCircleButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", back) }
+        },
         status = {
             when (state.link) {
                 LinkState.Connected -> BarChip("In range", Tone.Good)
