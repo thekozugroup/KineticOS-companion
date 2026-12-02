@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -52,7 +51,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -208,9 +206,8 @@ fun CompanionScaffold(
 }
 
 /**
- * Four separate icon-only floating glass pills, matching the reference bottom bar: inactive tabs
- * are 52 dp glass circles; the active tab smoothly springs wider into a capsule with a subtle
- * active dot beside the icon and no text labels.
+ * Four separate icon-only floating glass pills: inactive tabs are 52 dp glass circles; the active
+ * tab smoothly springs wider into a capsule with no dot or text labels.
  */
 @Composable
 private fun KozuNavBar(current: Destination, onNavigate: (Destination) -> Unit, modifier: Modifier = Modifier) {
@@ -222,7 +219,7 @@ private fun KozuNavBar(current: Destination, onNavigate: (Destination) -> Unit, 
         Destination.navTabs.forEach { dest ->
             val selected = dest == current
             val targetWidth by animateDpAsState(
-                targetValue = if (selected) 88.dp else 52.dp,
+                targetValue = if (selected) 80.dp else 52.dp,
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
@@ -239,13 +236,8 @@ private fun KozuNavBar(current: Destination, onNavigate: (Destination) -> Unit, 
                 animationSpec = tween(220),
                 label = "NavFillTint_${dest.name}",
             )
-            val dotAlpha by animateFloatAsState(
-                targetValue = if (selected) 1f else 0f,
-                animationSpec = tween(180),
-                label = "NavDotAlpha_${dest.name}",
-            )
             val iconScale by animateFloatAsState(
-                targetValue = if (selected) 1.04f else 1f,
+                targetValue = if (selected) 1.06f else 1f,
                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                 label = "NavIconScale_${dest.name}",
             )
@@ -261,26 +253,12 @@ private fun KozuNavBar(current: Destination, onNavigate: (Destination) -> Unit, 
                     .semantics { contentDescription = dest.label },
                 contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        dest.icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(22.dp).scale(iconScale),
-                    )
-                    if (dotAlpha > 0.02f) {
-                        Spacer(Modifier.width(10.dp))
-                        Box(
-                            Modifier
-                                .size(5.dp)
-                                .alpha(dotAlpha)
-                                .background(Kozu.OnAction, CircleShape),
-                        )
-                    }
-                }
+                Icon(
+                    dest.icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp).scale(iconScale),
+                )
             }
         }
     }
