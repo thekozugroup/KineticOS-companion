@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -37,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
@@ -47,12 +47,9 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.kineticos.companion.R
 import com.kineticos.companion.ui.theme.Kozu
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -70,17 +67,15 @@ enum class FrostLevel(val fillAlpha: Float, val blur: Dp) {
 }
 
 /**
- * The static blue-to-jade field behind the whole app, plus pre-blurred copies of it.
+ * Static two-colour off-screen radial backdrop behind the app, plus pre-blurred copies for frost.
  *
- * Every frosted surface paints the screen-aligned crop of the blurred field that sits behind it,
- * then the Kozu tint. Blur is computed once in Kotlin on a field sampled at 2 dp per pixel, so it
- * renders identically on every API level and in Paparazzi, where RenderEffect is unavailable.
+ * Every frosted surface paints the screen-aligned crop of the blurred field behind it, then a flat
+ * dark frost tint (no gradients on elements). Blur is computed once in Kotlin at 2 dp per pixel so
+ * it renders identically on API 26–37 and in Paparazzi.
  */
 @Immutable
 class KozuBackdrop internal constructor(
-    internal val source: ImageBitmap?,
-    internal val cropOffset: IntOffset,
-    internal val cropSize: IntSize,
+    internal val field: ImageBitmap?,
     internal val rootSize: IntSize,
     /** Root pixels per field pixel on each axis. */
     internal val scaleX: Float,
@@ -92,8 +87,8 @@ class KozuBackdrop internal constructor(
     internal fun fieldFor(level: FrostLevel): ImageBitmap? = blurred[level.blur]
 
     companion object {
-        /** Solid Kozu canvas with opaque surfaces: previews outside a host and Reduce Transparency. */
-        val Opaque = KozuBackdrop(null, IntOffset.Zero, IntSize.Zero, IntSize.Zero, 1f, 1f, emptyMap(), true, OriginHolder())
+        /** Solid canvas with opaque surfaces: previews outside a host and Reduce Transparency. */
+        val Opaque = KozuBackdrop(null, IntSize.Zero, 1f, 1f, emptyMap(), true, OriginHolder())
     }
 }
 
@@ -104,15 +99,18 @@ internal class OriginHolder {
 
 val LocalKozuBackdrop = staticCompositionLocalOf { KozuBackdrop.Opaque }
 
-/** Field resolution: one field pixel per 2 dp. Fine enough for a 28 dp blur, cheap to compute. */
+/** Field resolution: one field pixel per 2 dp. Smooth for a 28 dp blur, cheap to compute. */
 private const val FIELD_DP_PER_PIXEL = 2f
 
-/** Horizontal crop bias toward the jade corner of the material (0 = left, 1 = right). */
-private const val CROP_BIAS_X = 0.72f
+/** Off-screen radial origin (top-right, outside the viewport) and reach. */
+private const val RADIAL_CENTER_X = 1.28f
+private const val RADIAL_CENTER_Y = -0.14f
+private const val RADIAL_RADIUS = 1.25f
 
 /**
- * Fills its bounds with the Kozu blue-to-jade material and provides the backdrop to every
- * [kozuFrost] surface inside, including dialogs. Keep the field static: Kozu fields do not move.
+ * Fills its bounds with a calm two-colour radial gradient radiating from off-screen top-right
+ * (deep navy canvas into a muted slate-blue glow) and provides blurred copies to every [kozuFrost]
+ * surface inside, including dialogs.
  */
 @Composable
 fun KozuBackdropHost(
@@ -120,20 +118,16 @@ fun KozuBackdropHost(
     reduceTransparency: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val source = ImageBitmap.imageResource(R.drawable.kozu_backdrop)
     val density = LocalDensity.current.density
-    val sourcePixels = remember(source) {
-        IntArray(source.width * source.height).also { source.readPixels(it) }
-    }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val w = if (constraints.hasBoundedWidth) constraints.maxWidth else source.width
-        val h = if (constraints.hasBoundedHeight) constraints.maxHeight else source.height
+        val w = if (constraints.hasBoundedWidth) constraints.maxWidth else 1080
+        val h = if (constraints.hasBoundedHeight) constraints.maxHeight else 2400
         val origin = remember { OriginHolder() }
-        val backdrop = remember(source, w, h, density, reduceTransparency) {
+        val backdrop = remember(w, h, density, reduceTransparency) {
             if (reduceTransparency || w <= 0 || h <= 0) {
-                KozuBackdrop(null, IntOffset.Zero, IntSize.Zero, IntSize(w, h), 1f, 1f, emptyMap(), true, origin)
+                KozuBackdrop(null, IntSize(w, h), 1f, 1f, emptyMap(), true, origin)
             } else {
-                buildBackdrop(source, sourcePixels, IntSize(w, h), density, origin)
+                buildBackdrop(IntSize(w, h), density, origin)
             }
         }
         Box(
@@ -141,16 +135,14 @@ fun KozuBackdropHost(
                 .fillMaxSize()
                 .onGloballyPositioned { origin.onScreen = it.positionOnScreen() }
                 .drawBehind {
-                    val image = backdrop.source
+                    val image = backdrop.field
                     if (image == null) {
                         drawRect(Kozu.Canvas)
                     } else {
                         drawImage(
                             image,
-                            srcOffset = backdrop.cropOffset,
-                            srcSize = backdrop.cropSize,
                             dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                            filterQuality = FilterQuality.Low,
+                            filterQuality = FilterQuality.Medium,
                         )
                     }
                 },
@@ -161,45 +153,47 @@ fun KozuBackdropHost(
 }
 
 private fun buildBackdrop(
-    source: ImageBitmap,
-    pixels: IntArray,
     root: IntSize,
     density: Float,
     origin: OriginHolder,
 ): KozuBackdrop {
-    // Cover-crop the material to the root's aspect ratio.
-    val sw = source.width
-    val sh = source.height
-    val scale = maxOf(root.width.toFloat() / sw, root.height.toFloat() / sh)
-    val cropW = (root.width / scale).roundToInt().coerceIn(1, sw)
-    val cropH = (root.height / scale).roundToInt().coerceIn(1, sh)
-    val cropX = ((sw - cropW) * CROP_BIAS_X).roundToInt()
-    val cropY = ((sh - cropH) / 2f).roundToInt()
-
     val pxPerField = FIELD_DP_PER_PIXEL * density
     val fw = ceil(root.width / pxPerField).toInt().coerceAtLeast(1)
     val fh = ceil(root.height / pxPerField).toInt().coerceAtLeast(1)
-    val field = FrostBlur.downsample(pixels, sw, cropX, cropY, cropW, cropH, fw, fh)
+    val rawField = FrostBlur.radialField(
+        w = fw,
+        h = fh,
+        innerColor = Kozu.BackdropGlow.toArgb(),
+        outerColor = Kozu.Canvas.toArgb(),
+        centerXFrac = RADIAL_CENTER_X,
+        centerYFrac = RADIAL_CENTER_Y,
+        radiusFrac = RADIAL_RADIUS,
+    )
+    val fieldBitmap = Bitmap.createBitmap(rawField, fw, fh, Bitmap.Config.ARGB_8888).asImageBitmap()
     val scaleX = root.width.toFloat() / fw
     val scaleY = root.height.toFloat() / fh
 
     val blurred = FrostLevel.entries.map { it.blur }.distinct().associateWith { blur ->
         val sigma = blur.value * density / scaleX
-        val out = FrostBlur.gaussian(field, fw, fh, sigma)
+        val out = FrostBlur.gaussian(rawField, fw, fh, sigma)
         Bitmap.createBitmap(out, fw, fh, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     return KozuBackdrop(
-        source, IntOffset(cropX, cropY), IntSize(cropW, cropH), root, scaleX, scaleY, blurred,
-        reduceTransparency = false, origin = origin,
+        field = fieldBitmap,
+        rootSize = root,
+        scaleX = scaleX,
+        scaleY = scaleY,
+        blurred = blurred,
+        reduceTransparency = false,
+        origin = origin,
     )
 }
 
 /**
  * Kozu frost: draws the blurred backdrop crop that sits behind this element, clipped to [shape],
- * then the dark frost tint at the [level]'s fill opacity. Content draws at full opacity on top.
+ * then a flat dark frost tint at the [level]'s fill opacity. No gradients are painted on elements.
  *
- * [liquidRim] adds the Liquid Glass cue reserved for circular glass buttons: a 0.75 dp specular rim
- * lit from the top-left plus a faint top gloss. Kozu shells are otherwise borderless.
+ * [liquidRim] adds a crisp flat hairline rim for circular Liquid Glass buttons and floating bars.
  */
 fun Modifier.kozuFrost(
     level: FrostLevel,
@@ -263,15 +257,11 @@ private class FrostNode(
             drawOutline(outline, Kozu.Surface)
         }
         drawContent()
-        if (liquidRim) drawLiquidRim()
+        if (liquidRim) drawFlatGlassRim()
     }
 
-    private fun ContentDrawScope.drawLiquidRim() {
-        // Top gloss: light caught on the upper curve of the glass.
-        drawOutline(
-            shape.createOutline(size, layoutDirection, this),
-            Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 0.55f to Color.Transparent),
-        )
+    private fun ContentDrawScope.drawFlatGlassRim() {
+        // Flat translucent rim — no gradient fill or gradient stroke on elements.
         val stroke = 0.75.dp.toPx()
         val inset = stroke / 2
         val inner = Size(size.width - stroke, size.height - stroke)
@@ -279,12 +269,7 @@ private class FrostNode(
         translate(inset, inset) {
             drawOutline(
                 rimOutline,
-                Brush.linearGradient(
-                    0f to Color.White.copy(alpha = 0.28f),
-                    1f to Color.White.copy(alpha = 0.06f),
-                    start = Offset.Zero,
-                    end = Offset(inner.width, inner.height),
-                ),
+                color = Color.White.copy(alpha = 0.16f),
                 style = Stroke(stroke),
             )
         }

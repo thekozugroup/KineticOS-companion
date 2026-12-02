@@ -39,6 +39,9 @@ object Kozu {
 
     /** Native dark frost tint, applied at the level's fill opacity. */
     val FrostTint = Color(0xFF0D1726)
+
+    /** Second colour for the off-screen two-colour radial backdrop (muted deep blue-slate). */
+    val BackdropGlow = Color(0xFF213759)
 }
 
 /**

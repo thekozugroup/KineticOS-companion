@@ -1,6 +1,7 @@
 package com.kineticos.companion.ui.glass
 
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -9,6 +10,47 @@ import kotlin.math.sqrt
  * pixels come out of Paparazzi's layoutlib, API 26 and API 37.
  */
 internal object FrostBlur {
+
+    /**
+     * Renders a two-colour radial gradient into an ARGB array of size [w]x[h]. The centre sits at
+     * ([centerXFrac] * w, [centerYFrac] * h), which may lie off-screen so only a gentle sweep enters
+     * the viewport. [radiusFrac] is measured against max(w, h).
+     */
+    fun radialField(
+        w: Int,
+        h: Int,
+        innerColor: Int,
+        outerColor: Int,
+        centerXFrac: Float,
+        centerYFrac: Float,
+        radiusFrac: Float,
+    ): IntArray {
+        val cx = w * centerXFrac
+        val cy = h * centerYFrac
+        val radius = maxOf(w, h) * radiusFrac
+        val r0 = (innerColor shr 16) and 0xFF
+        val g0 = (innerColor shr 8) and 0xFF
+        val b0 = innerColor and 0xFF
+        val r1 = (outerColor shr 16) and 0xFF
+        val g1 = (outerColor shr 8) and 0xFF
+        val b1 = outerColor and 0xFF
+        val out = IntArray(w * h)
+        for (y in 0 until h) {
+            val dy = y + 0.5f - cy
+            val row = y * w
+            for (x in 0 until w) {
+                val dx = x + 0.5f - cx
+                val t = (hypot(dx, dy) / radius).coerceIn(0f, 1f)
+                // Smoothstep falloff prevents a hard ring where the radius ends.
+                val s = t * t * (3f - 2f * t)
+                val r = (r0 + (r1 - r0) * s).roundToInt().coerceIn(0, 255)
+                val g = (g0 + (g1 - g0) * s).roundToInt().coerceIn(0, 255)
+                val b = (b0 + (b1 - b0) * s).roundToInt().coerceIn(0, 255)
+                out[row + x] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            }
+        }
+        return out
+    }
 
     /**
      * Area-averages the [cropW]x[cropH] region at ([cropX], [cropY]) of an ARGB [src] image
