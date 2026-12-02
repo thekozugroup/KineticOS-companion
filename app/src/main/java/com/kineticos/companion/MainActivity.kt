@@ -11,9 +11,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"
         setContent {
             KineticTheme {
-                CompanionApp()
+                CompanionApp(appVersion = version)
             }
         }
     }

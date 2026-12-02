@@ -1,0 +1,19 @@
+// Vendored from flipperdevices/flipperzero-firmware 1.5.1, path assets/protobuf/property.proto
+// (submodule flipperdevices/flipperzero-protobuf @ 1c84fa48919cbb71d1cc65236fc0ee36740e24c6, tag 0.25),
+// copied from the KineticOS firmware tree, which has not modified assets/protobuf.
+// The Flipper Zero firmware is licensed GPL-3.0; this file is kept only as an interface
+// description of the RPC wire format. Local change: java_package moved under
+// com.kineticos.companion.proto (wire format unaffected). Everything else is verbatim.
+syntax = "proto3";
+
+package PB_Property;
+option java_package = "com.kineticos.companion.proto.property";
+
+message GetRequest {
+    string key = 1;
+}
+
+message GetResponse {
+    string key = 1;
+    string value = 2;
+}

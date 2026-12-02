@@ -1,0 +1,79 @@
+// Vendored from flipperdevices/flipperzero-firmware 1.5.1, path assets/protobuf/gpio.proto
+// (submodule flipperdevices/flipperzero-protobuf @ 1c84fa48919cbb71d1cc65236fc0ee36740e24c6, tag 0.25),
+// copied from the KineticOS firmware tree, which has not modified assets/protobuf.
+// The Flipper Zero firmware is licensed GPL-3.0; this file is kept only as an interface
+// description of the RPC wire format. Local change: java_package moved under
+// com.kineticos.companion.proto (wire format unaffected). Everything else is verbatim.
+syntax = "proto3";
+
+package PB_Gpio;
+option java_package = "com.kineticos.companion.proto.gpio";
+
+enum GpioPin {
+    PC0 = 0;
+    PC1 = 1;
+    PC3 = 2;
+    PB2 = 3;
+    PB3 = 4;
+    PA4 = 5;
+    PA6 = 6;
+    PA7 = 7;
+};
+
+enum GpioPinMode {
+    OUTPUT = 0;
+    INPUT = 1;
+};
+
+enum GpioInputPull {
+    NO = 0;
+    UP = 1;
+    DOWN = 2;
+};
+
+enum GpioOtgMode {
+    OFF = 0;
+    ON = 1;
+};
+
+message SetPinMode {
+    GpioPin pin = 1;
+    GpioPinMode mode = 2;
+}
+
+message SetInputPull {
+    GpioPin pin = 1;
+    GpioInputPull pull_mode = 2;
+}
+
+message GetPinMode {
+    GpioPin pin = 1;
+}
+
+message GetPinModeResponse {
+    GpioPinMode mode = 1;
+}
+
+message ReadPin {
+    GpioPin pin = 1;
+}
+
+message ReadPinResponse {
+    uint32 value = 2;
+}
+
+message WritePin {
+    GpioPin pin = 1;
+    uint32 value = 2;
+}
+
+message GetOtgMode {
+};
+
+message GetOtgModeResponse {
+    GpioOtgMode mode = 1;
+};
+
+message SetOtgMode {
+    GpioOtgMode mode = 1;
+};

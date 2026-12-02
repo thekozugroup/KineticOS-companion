@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // JVM screenshot tests (no emulator). See README "Screenshots".
+    alias(libs.plugins.paparazzi)
 }
 
 android {
@@ -44,4 +46,17 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.compose.ui.tooling)
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+}
+
+// Copies the recorded Paparazzi references to docs/screens/ with short names for design review.
+tasks.register<Copy>("exportScreens") {
+    group = "verification"
+    description = "Copies recorded screenshot references to docs/screens/."
+    from(layout.projectDirectory.dir("src/test/snapshots/images")) {
+        include("*_ScreenSnapshotTest_*.png")
+    }
+    into(rootProject.layout.projectDirectory.dir("docs/screens"))
+    rename(".*_ScreenSnapshotTest_(.*)", "$1")
 }
